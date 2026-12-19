@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Kantor AI 2D — RuangAdmin</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --floor: #162033;
+      --line: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --boss: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .topbar {
+      max-width: 1160px;
+      margin: 0 auto 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+    .topbar h1 { font-size: 1.05rem; }
+    .topbar small { color: var(--muted); display: block; font-size: 0.8rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .layout {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 14px;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .office-2d {
+      position: relative;
+      height: 540px;
+      background:
+        linear-gradient(to right, rgba(148,163,184,0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148,163,184,0.06) 1px, transparent 1px),
+        var(--floor);
+      background-size: 32px 32px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .zone-label {
+      position: absolute;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: rgba(15,23,42,0.75);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+    }
+    .desk {
+      position: absolute;
+      width: 168px;
+      background: var(--panel);
+      border: 2px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .desk:hover { transform: translateY(-2px); }
+    .desk.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56,189,248,0.22);
+    }
+    .desk.boss { border-color: var(--boss); }
+    .desk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 0.8rem; color: #0f172a;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .boss .avatar { background: var(--boss); color: #fff; }
+    .name { font-size: 0.86rem; font-weight: 700; line-height: 1.1; }
+    .role { font-size: 0.72rem; color: var(--muted); }
+    .status-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(148,163,184,0.16);
+      color: #e2e8f0;
+    }
+    .status-pill.busy { background: rgba(245,158,11,0.22); color: #fcd34d; }
+    .status-pill.done { background: rgba(34,197,94,0.22); color: #86efac; }
+    .token {
+      position: absolute;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--ok);
+      border: 2px solid #fff;
+      box-shadow: 0 0 12px var(--ok);
+      transform: translate(-50%, -50%);
+      transition: left 0.45s ease, top 0.45s ease;
+      pointer-events: none;
+    }
+    .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sidebar h2 { font-size: 0.95rem; }
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+    .log {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+    .log div {
+      background: #0f172a;
+      border-left: 3px solid var(--accent);
+      padding: 6px 8px;
+      border-radius: 4px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>Kantor AI 2D — RuangAdmin (ruangadmin.my.id)</h1>
+      <small>Sinkron Google Sheets (Antrean_RuangAdmin) &bull; Commit manual ke GitHub</small>
+    </div>
+    <div class="controls">
+      <select id="jobSelect"></select>
+      <button class="primary" id="stepBtn">Jalankan 1 Tahap</button>
+      <button id="syncBtn">Sync Sheet</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="office-2d" id="office">
+      <div class="zone-label" style="top:12px;left:14px;">Zona Antrean &amp; Riset</div>
+      <div class="zone-label" style="top:12px;left:430px;">Zona Produksi &amp; QA</div>
+      <div class="zone-label" style="top:12px;right:14px;">Gerbang KTU &amp; Rilis</div>
+
+      <div class="desk" data-idx="0" style="top:64px;left:24px;">
+        <div class="desk-head"><div class="avatar">S</div><div><div class="name">Sari</div><div class="role">Antrean Sheet</div></div></div>
+        <span class="status-pill" id="st-0">Siaga</span>
+      </div>
+
+      <div class="desk" data-idx="1" style="top:210px;left:24px;">
+        <div class="desk-head"><div class="avatar">M</div><div><div class="name">Mei Mei</div><div class="role">Riset &amp; Kasus</div></div></div>
+        <span class="status-pill" id="st-1">Siaga</span>
+      </div>
+
+      <div class="desk" data-idx="2" style="top:64px;left:415px;">
+        <div class="desk-head"><div class="avatar">R</div><div><div class="name">Raka</div><div class="role">Draf &amp; Edit</div></div></div>
+        <span class="status-pill" id="st-2">Siaga</span>
+      </div>
+
+      <div class="desk" data-idx="3" style="top:210px;left:415px;">
+        <div class="desk-head"><div class="avatar">B</div><div><div class="name">Bima</div><div class="role">QA &amp; Audit</div></div></div>
+        <span class="status-pill" id="st-3">Siaga</span>
+      </div>
+
+      <div class="desk" data-idx="4" style="top:365px;left:415px;">
+        <div class="desk-head"><div class="avatar">D</div><div><div class="name">Dimas</div><div class="role">HTML &amp; Sitemap</div></div></div>
+        <span class="status-pill" id="st-4">Siaga</span>
+      </div>
+
+      <div class="desk boss" data-idx="5" style="top:64px;right:24px;">
+        <div class="desk-head"><div class="avatar">KTU</div><div><div class="name">Nur (Owner)</div><div class="role">Approval &amp; Commit</div></div></div>
+        <span class="status-pill" id="st-5">Menunggu</span>
+      </div>
+
+      <div class="desk" data-idx="6" style="top:240px;right:24px;">
+        <div class="desk-head"><div class="avatar">L</div><div><div class="name">Laras</div><div class="role">GSC &amp; Indeks</div></div></div>
+        <span class="status-pill" id="st-6">Siaga</span>
+      </div>
+
+      <div class="token" id="token" style="left:108px;top:110px;"></div>
+    </div>
+
+    <aside class="sidebar">
+      <h2>Detail Meja &amp; Alur</h2>
+      <div class="card" id="detailBox">Klik salah satu meja di kantor 2D atau tekan <strong>Jalankan 1 Tahap</strong>.</div>
+      <h2>Log Aktivitas</h2>
+      <div class="log" id="logBox"></div>
+    </aside>
+  </div>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbygVxgA3HuleyeBbWei5NB3PPqirIqGETYY6bFH9pdxvTbY6b3OVv72WEwQp0y1tbaB/exec";
+
+    const fallbackJobs = [
+      { id: "RA-005", pilar: "excel", slug: "pivot-table-mutasi-gudang", judul: "Cara Membuat PivotTable Mutasi Gudang yang Siap Audit", status: "SIAP_PROSES", catatanQa: "Cek contoh kolom stok & mutasi" },
+      { id: "RA-006", pilar: "akuntansi", slug: "jurnal-penyesuaian-biaya-bbm", judul: "Mencatat Jurnal Penyesuaian Biaya BBM di Akhir Bulan", status: "IDE", catatanQa: "Pastikan istilah debit/kredit jelas" },
+      { id: "RA-007", pilar: "administrasi", slug: "berita-acara-serah-terima-bapp", judul: "Format Berita Acara Pemeriksaan & Serah Terima yang Aman", status: "IDE", catatanQa: "Sertakan checklist lampiran" }
+    ];
+
+    const stages = [
+      { idx: 0, x: 108, y: 110, status: "SIAP_PROSES", msg: "Membaca baris antrean di Google Sheets." },
+      { idx: 1, x: 108, y: 256, status: "DRAFT", msg: "Menyusun studi kasus lapangan & contoh data." },
+      { idx: 2, x: 499, y: 110, status: "REVIEW", msg: "Merapikan struktur paragraf & istilah." },
+      { idx: 3, x: 499, y: 256, status: "REVIEW", msg: "Audit rumus, jurnal, & catatan risiko." },
+      { idx: 4, x: 499, y: 411, status: "SIAP_COMMIT", msg: "Membungkus HTML artikel, kartu #terbaru, & <url>." },
+      { idx: 5, x: 960, y: 110, status: "SIAP_COMMIT", msg: "Gerbang KTU: cek manual lalu commit ke GitHub." },
+      { idx: 6, x: 960, y: 286, status: "TAYANG", msg: "Update sitemap.xml & minta indeks di GSC." }
+    ];
+
+    const desks = [...document.querySelectorAll(".desk")];
+    const token = document.getElementById("token");
+    const detailBox = document.getElementById("detailBox");
+    const logBox = document.getElementById("logBox");
+    const jobSelect = document.getElementById("jobSelect");
+    let jobs = [...fallbackJobs];
+    let step = 0;
+
+    function addLog(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      logBox.prepend(div);
+    }
+
+    function populateJobs(list) {
+      jobs = list.length ? list : [...fallbackJobs];
+      jobSelect.innerHTML = "";
+      jobs.forEach((j, i) => {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = `${j.id} (${j.pilar || "umum"}) — ${j.status}`;
+        jobSelect.appendChild(opt);
+      });
+    }
+
+    async function loadSheetJobs() {
+      populateJobs(fallbackJobs);
+      if (!WEB_APP_URL || WEB_APP_URL.includes("TEMPEL_")) {
+        addLog("Mode lokal aktif: isi WEB_APP_URL untuk sinkronisasi Google Sheets.");
+        return;
+      }
+      try {
+        const res = await fetch(WEB_APP_URL, { cache: "no-store" });
+        const data = await res.json();
+        if (!data.ok || !Array.isArray(data.items)) throw new Error("Respons tidak valid");
+        populateJobs(data.items);
+        localStorage.setItem("ruangadmin_jobs_cache", JSON.stringify(data.items));
+        addLog(`Sinkron sukses: ${data.items.length} baris dimuat dari Antrean_RuangAdmin.`);
+      } catch (err) {
+        const cached = localStorage.getItem("ruangadmin_jobs_cache");
+        if (cached) {
+          populateJobs(JSON.parse(cached));
+          addLog("Koneksi gagal: memakai cache lokal terakhir.");
+        } else {
+          addLog("Koneksi gagal: memakai antrean bawaan.");
+        }
+      }
+    }
+
+    function renderStage(i) {
+      const s = stages[i];
+      const job = jobs[Number(jobSelect.value) || 0] || fallbackJobs[0];
+      desks.forEach((d, idx) => {
+        d.classList.toggle("active", idx === s.idx);
+        const pill = document.getElementById("st-" + idx);
+        if (idx < i) { pill.textContent = "Selesai"; pill.className = "status-pill done"; }
+        else if (idx === i) { pill.textContent = s.status; pill.className = "status-pill busy"; }
+        else { pill.textContent = "Siaga"; pill.className = "status-pill"; }
+      });
+      token.style.left = s.x + "px";
+      token.style.top = s.y + "px";
+      const deskName = desks[s.idx].querySelector(".name").textContent;
+      detailBox.innerHTML =
+        `<strong>${job.id}</strong> (${job.pilar}) — <em>${job.judul}</em><br>` +
+        `Slug: <code>${job.slug}</code><br>` +
+        `Status Sheet: <code>${job.status}</code><br>` +
+        `QA: ${job.catatanQa || "-"}<br><br>` +
+        `Meja aktif: <strong>${deskName}</strong><br>${s.msg}`;
+      addLog(`[${job.id}] ${deskName}: ${s.msg}`);
+    }
+
+    desks.forEach((d, idx) => {
+      d.addEventListener("click", () => {
+        step = idx;
+        renderStage(step);
+      });
+    });
+
+    document.getElementById("stepBtn").addEventListener("click", () => {
+      renderStage(step);
+      step = (step + 1) % stages.length;
+    });
+
+    document.getElementById("syncBtn").addEventListener("click", () => {
+      loadSheetJobs();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      step = 0;
+      logBox.innerHTML = "";
+      desks.forEach((d, idx) => {
+        d.classList.remove("active");
+        const pill = document.getElementById("st-" + idx);
+        pill.textContent = idx === 5 ? "Menunggu" : "Siaga";
+        pill.className = "status-pill";
+      });
+      token.style.left = "108px";
+      token.style.top = "110px";
+      detailBox.textContent = "Antrean direset. Tekan Jalankan 1 Tahap untuk memulai.";
+    });
+
+    loadSheetJobs();
+  </script>
+</body>
+</html>
