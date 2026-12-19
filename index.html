@@ -56,11 +56,17 @@
       border-color: var(--accent);
       font-weight: 700;
     }
+    button.copy-btn {
+      background: #14532d;
+      color: #dcfce7;
+      border-color: #22c55e;
+      font-weight: 600;
+    }
     .layout {
       max-width: 1160px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 1fr 310px;
+      grid-template-columns: 1fr 330px;
       gap: 14px;
     }
     @media (max-width: 920px) {
@@ -155,8 +161,21 @@
       font-size: 0.83rem;
       line-height: 1.45;
     }
+    textarea.prompt-box {
+      width: 100%;
+      min-height: 120px;
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      line-height: 1.35;
+      resize: vertical;
+    }
     .log {
-      max-height: 220px;
+      max-height: 165px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -181,6 +200,7 @@
     <div class="controls">
       <select id="jobSelect"></select>
       <button class="primary" id="stepBtn">Jalankan 1 Tahap</button>
+      <button class="copy-btn" id="copyPromptBtn">Salin Prompt</button>
       <button id="syncBtn">Sync Sheet</button>
       <button id="resetBtn">Reset</button>
     </div>
@@ -233,6 +253,8 @@
     <aside class="sidebar">
       <h2>Detail Meja &amp; Alur</h2>
       <div class="card" id="detailBox">Klik salah satu meja di kantor 2D atau tekan <strong>Jalankan 1 Tahap</strong>.</div>
+      <h2>Prompt Siap Salin</h2>
+      <textarea class="prompt-box" id="promptBox" readonly></textarea>
       <h2>Log Aktivitas</h2>
       <div class="log" id="logBox"></div>
     </aside>
@@ -260,8 +282,10 @@
     const desks = [...document.querySelectorAll(".desk")];
     const token = document.getElementById("token");
     const detailBox = document.getElementById("detailBox");
+    const promptBox = document.getElementById("promptBox");
     const logBox = document.getElementById("logBox");
     const jobSelect = document.getElementById("jobSelect");
+    const copyPromptBtn = document.getElementById("copyPromptBtn");
     let jobs = [...fallbackJobs];
     let step = 0;
 
@@ -269,6 +293,50 @@
       const div = document.createElement("div");
       div.textContent = text;
       logBox.prepend(div);
+    }
+
+    function getSelectedJob() {
+      return jobs[Number(jobSelect.value) || 0] || fallbackJobs[0];
+    }
+
+    function buildPrompt(job) {
+      const pilar = (job.pilar || "excel").toLowerCase();
+      const slug = job.slug || "artikel-baru";
+      const qaNote = job.catatanQa ? `\nCatatan QA dari Sheet: ${job.catatanQa}` : "";
+
+      return [
+        "Kamu adalah tim redaksi RuangAdmin (ruangadmin.my.id) dengan 4 peran: Periset, Penulis Teknis, Editor QA, dan Pembungkus HTML.",
+        "",
+        "Proses 1 baris antrean berikut:",
+        `- ID: ${job.id}`,
+        `- Pilar: ${pilar}`,
+        `- Slug: ${slug}`,
+        `- Judul: ${job.judul}${qaNote}`,
+        "",
+        "Aturan wajib:",
+        "1. Bahasa Indonesia yang ringkas, jelas, dan langsung ke praktik lapangan (tanpa basa-basi).",
+        "2. Wajib ada minimal 1 contoh nyata (rumus Excel, simulasi jurnal, daftar periksa audit, atau struktur folder).",
+        "3. Jangan mengulang topik dari artikel yang sudah tayang:",
+        "   - artikel/excel/rekonsiliasi-stok-xlookup.html",
+        "   - artikel/akuntansi/cek-selisih-neraca-saldo.html",
+        "   - artikel/administrasi/struktur-arsip-digital.html",
+        "   - artikel/manajemen/sop-evaluasi-kinerja-harian.html",
+        "4. Jalur relatif HTML wajib memakai dua tingkat ke atas:",
+        "   - CSS: ../../assets/css/style.css",
+        "   - Beranda: ../../",
+        "   - Halaman wajib: ../../pages/tentang.html, ../../pages/kontak.html, ../../pages/kebijakan-privasi.html, ../../pages/ketentuan-layanan.html",
+        "",
+        "Keluarkan hasil dalam 4 bagian berurutan:",
+        "1. Catatan QA (maksimal 3 poin).",
+        `2. Kode HTML artikel lengkap untuk artikel/${pilar}/${slug}.html.`,
+        "3. Blok kartu <article class=\"post-item\"> untuk #terbaru di index.html.",
+        "4. Blok <url> untuk disisipkan sebelum </urlset> di sitemap.xml."
+      ].join("\n");
+    }
+
+    function refreshPromptPreview() {
+      const job = getSelectedJob();
+      promptBox.value = buildPrompt(job);
     }
 
     function populateJobs(list) {
@@ -280,6 +348,7 @@
         opt.textContent = `${j.id} (${j.pilar || "umum"}) — ${j.status}`;
         jobSelect.appendChild(opt);
       });
+      refreshPromptPreview();
     }
 
     async function loadSheetJobs() {
@@ -306,9 +375,19 @@
       }
     }
 
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+      promptBox.focus();
+      promptBox.select();
+      return document.execCommand("copy");
+    }
+
     function renderStage(i) {
       const s = stages[i];
-      const job = jobs[Number(jobSelect.value) || 0] || fallbackJobs[0];
+      const job = getSelectedJob();
       desks.forEach((d, idx) => {
         d.classList.toggle("active", idx === s.idx);
         const pill = document.getElementById("st-" + idx);
@@ -325,8 +404,26 @@
         `Status Sheet: <code>${job.status}</code><br>` +
         `QA: ${job.catatanQa || "-"}<br><br>` +
         `Meja aktif: <strong>${deskName}</strong><br>${s.msg}`;
+      refreshPromptPreview();
       addLog(`[${job.id}] ${deskName}: ${s.msg}`);
     }
+
+    jobSelect.addEventListener("change", refreshPromptPreview);
+
+    copyPromptBtn.addEventListener("click", async () => {
+      const job = getSelectedJob();
+      const text = buildPrompt(job);
+      promptBox.value = text;
+      try {
+        await copyText(text);
+        const oldLabel = copyPromptBtn.textContent;
+        copyPromptBtn.textContent = "Tersalin!";
+        addLog(`Prompt ${job.id} disalin ke clipboard.`);
+        setTimeout(() => { copyPromptBtn.textContent = oldLabel; }, 1500);
+      } catch (e) {
+        addLog("Gagal menyalin otomatis: blok teks di kolom Prompt Siap Salin lalu Ctrl+C.");
+      }
+    });
 
     desks.forEach((d, idx) => {
       d.addEventListener("click", () => {
@@ -356,6 +453,7 @@
       token.style.left = "108px";
       token.style.top = "110px";
       detailBox.textContent = "Antrean direset. Tekan Jalankan 1 Tahap untuk memulai.";
+      refreshPromptPreview();
     });
 
     loadSheetJobs();
